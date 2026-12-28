@@ -23,7 +23,7 @@ function safeLoadState(fallback) {
       ...parsed,
       darkMode: typeof parsed.darkMode === 'boolean' ? parsed.darkMode : fallback.darkMode,
       profile: parsed.profile && typeof parsed.profile === 'object' ? { ...fallback.profile, ...parsed.profile } : fallback.profile,
-      chats: Array.isArray(parsed.chats)
+      chats: Array.isArray(parsed.chats) && parsed.chats.length > 0
         ? parsed.chats.filter((chat) => chat && typeof chat.id === 'string' && typeof chat.name === 'string')
             .map((chat) => ({ ...chat, messages: Array.isArray(chat.messages) ? chat.messages : [] }))
         : fallback.chats,
@@ -407,7 +407,8 @@ export default function App() {
 
   // Persist to localStorage
   useEffect(() => {
-    safeSaveState({ darkMode, profile, chats, posts, calls, drafts });
+    const saved = safeSaveState({ darkMode, profile, chats, posts, calls, drafts });
+    if (!saved) showToast('Device storage is full. Remove large media or reset local data to continue saving.');
   }, [darkMode, profile, chats, posts, calls, drafts]);
 
   useEffect(() => {
@@ -772,7 +773,11 @@ export default function App() {
   };
 
   const handleSaveProfile = () => {
-    setProfile(profileDraft);
+    if (!profileDraft.displayName?.trim() || !profileDraft.username?.trim()) {
+      showToast('Display name and username are required.');
+      return;
+    }
+    setProfile((current) => ({ ...current, ...profileDraft, displayName: profileDraft.displayName.trim(), username: profileDraft.username.trim() }));
     setEditProfile(false);
     showToast('Profile saved');
   };
