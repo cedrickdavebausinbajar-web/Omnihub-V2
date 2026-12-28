@@ -1,4 +1,4 @@
-# Telegram Web Clone (Zero Bots + Profile + Social Feed)
+# OmniHub — Messaging & Social App
 
 A complete, responsive Telegram Web clone built with **React**, **Vite**, **Tailwind CSS**, and **lucide-react**.
 
@@ -27,6 +27,10 @@ A complete, responsive Telegram Web clone built with **React**, **Vite**, **Tail
 npm install
 npm run dev
 ```
+
+## Android Debug APK
+
+Push to `main` or run the **OmniHub Android Debug APK** workflow from the GitHub Actions tab. The workflow builds a Capacitor Android wrapper and uploads `OmniHub-debug-apk` as a downloadable artifact.
 
 ## Build for Production
 
