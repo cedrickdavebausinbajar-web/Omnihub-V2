@@ -374,6 +374,7 @@ export default function App() {
 
   const [activeChatId, setActiveChatId] = useState(initialState.chats[1]?.id || initialState.chats[0]?.id);
   const [activeView, setActiveView] = useState('chats'); // 'chats' | 'feed' | 'profile' | 'calls' | 'settings'
+  const [mobileChatOpen, setMobileChatOpen] = useState(false);
   const [folder, setFolder] = useState('all'); // 'all' | 'friend' | 'group' | 'unread'
   const [searchQuery, setSearchQuery] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
@@ -455,6 +456,7 @@ export default function App() {
   const handleSelectChat = (id) => {
     setActiveChatId(id);
     setActiveView('chats');
+    setMobileChatOpen(true);
     setReplyTo(null);
     setEditingMsgId(null);
     setActiveMsgMenu(null);
@@ -862,6 +864,7 @@ export default function App() {
                     key={item.id}
                     onClick={() => {
                       setActiveView(item.id);
+                      setMobileChatOpen(false);
                       if (item.id === 'profile') setProfileDraft(profile);
                       setMenuOpen(false);
                     }}
@@ -894,7 +897,7 @@ export default function App() {
       )}
 
       {/* LEFT SIDEBAR */}
-      <aside className={`w-full md:w-80 lg:w-96 flex-shrink-0 border-r flex flex-col ${t.sidebar} ${activeView !== 'chats' ? 'hidden md:flex' : 'flex'}`}>
+      <aside className={`w-full md:w-80 lg:w-96 flex-shrink-0 border-r flex flex-col ${t.sidebar} ${activeView !== 'chats' || mobileChatOpen ? 'hidden md:flex' : 'flex'}`}>
         {/* Header */}
         <div className="p-3 flex items-center gap-2">
           <button onClick={() => setMenuOpen(true)} className={`p-2 rounded-full transition ${t.hover}`} title="Menu">
@@ -990,7 +993,7 @@ export default function App() {
       </aside>
 
       {/* CENTER MAIN AREA */}
-      <main className="flex-1 flex flex-col min-w-0 h-full relative">
+      <main className={`flex-1 flex flex-col min-w-0 h-full relative ${activeView === "chats" && !mobileChatOpen ? "hidden md:flex" : "flex"}`}>
         {/* VIEW: PROFILE */}
         {activeView === 'profile' && (
           <div className="flex-1 overflow-y-auto">
@@ -1478,6 +1481,9 @@ export default function App() {
             {/* Chat Header */}
             <header className={`px-4 py-2.5 border-b flex items-center justify-between gap-3 ${t.panel}`}>
               <div className="flex items-center gap-3 min-w-0">
+                <button onClick={() => setMobileChatOpen(false)} className={`md:hidden p-2 -ml-2 rounded-full ${t.hover}`} aria-label="Back to chats">
+                  <ArrowLeft className="w-5 h-5" />
+                </button>
                 <Avatar src={activeChat.avatar} name={activeChat.name} type={activeChat.type} online={activeChat.online} size="sm" />
                 <div className="min-w-0">
                   <div className="font-semibold text-sm truncate">{activeChat.name}</div>
