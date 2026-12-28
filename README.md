@@ -49,3 +49,19 @@ git branch -M main
 git remote add origin https://github.com/YOUR_USERNAME/telegram-web-clone.git
 git push -u origin main
 ```
+
+
+## Current app status
+
+OmniHub currently runs as an offline-first local preview. Chats, profile edits, reactions, polls, and feed changes are stored on the current device in browser storage. They are not yet shared with other users or synchronized between devices.
+
+The Android debug build packages the web app with Capacitor. The following production services are still required before treating OmniHub as a live social/messaging service:
+
+- User authentication and account recovery
+- A hosted database and real-time message delivery
+- Cloud media storage and upload permissions
+- Push notifications
+- A real voice/video calling service
+- Server-side authorization, privacy enforcement, and abuse reporting
+
+Voice/video calls and video uploads are intentionally not presented as working features in the offline preview.
