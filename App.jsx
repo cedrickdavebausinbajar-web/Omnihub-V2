@@ -14,10 +14,26 @@ const STORAGE_KEY = 'tg_clone_v1_state';
 
 function safeLoadState(fallback) {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return fallback;
     const parsed = JSON.parse(raw);
-    return { ...fallback, ...parsed };
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return fallback;
+    return {
+      ...fallback,
+      ...parsed,
+      darkMode: typeof parsed.darkMode === 'boolean' ? parsed.darkMode : fallback.darkMode,
+      profile: parsed.profile && typeof parsed.profile === 'object' ? { ...fallback.profile, ...parsed.profile } : fallback.profile,
+      chats: Array.isArray(parsed.chats)
+        ? parsed.chats.filter((chat) => chat && typeof chat.id === 'string' && typeof chat.name === 'string')
+            .map((chat) => ({ ...chat, messages: Array.isArray(chat.messages) ? chat.messages : [] }))
+        : fallback.chats,
+      posts: Array.isArray(parsed.posts)
+        ? parsed.posts.filter((post) => post && typeof post.id === 'string')
+            .map((post) => ({ ...post, comments: Array.isArray(post.comments) ? post.comments : [] }))
+        : fallback.posts,
+      calls: Array.isArray(parsed.calls) ? parsed.calls : fallback.calls,
+      drafts: parsed.drafts && typeof parsed.drafts === 'object' && !Array.isArray(parsed.drafts) ? parsed.drafts : fallback.drafts,
+    };
   } catch {
     return fallback;
   }
@@ -25,7 +41,7 @@ function safeLoadState(fallback) {
 
 function safeSaveState(state) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     return true;
   } catch {
     return false;
@@ -363,6 +379,7 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [rightPanelOpen, setRightPanelOpen] = useState(true);
   const [toast, setToast] = useState(null);
+  const toastTimerRef = useRef(null);
 
   // Composer state
   const [replyTo, setReplyTo] = useState(null);
@@ -398,10 +415,19 @@ export default function App() {
 
   const showToast = (msg) => {
     setToast(msg);
-    setTimeout(() => setToast(null), 2600);
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 2800);
   };
 
-  const activeChat = chats.find((c) => c.id === activeChatId) || chats[0];
+  useEffect(() => () => {
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+  }, []);
+
+  const activeChat = chats.find((c) => c.id === activeChatId) || chats[0] || null;
+
+  useEffect(() => {
+    if (chats.length && !chats.some((chat) => chat.id === activeChatId)) setActiveChatId(chats[0].id);
+  }, [chats, activeChatId]);
   const currentDraft = drafts[activeChat?.id] || '';
 
   const setDraft = (text) => {
@@ -603,23 +629,30 @@ export default function App() {
     const file = e.target.files?.[0];
     if (!file) return;
     if (kind === 'video') {
-      const url = URL.createObjectURL(file);
-      setNewPostMediaType('video');
-      setNewPostMediaUrl(url);
-      showToast('Video attached');
-    } else {
-      if (file.size > 2 * 1024 * 1024) {
-        showToast('Image too large (max 2MB for localStorage)');
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = () => {
+      showToast('Video posting needs cloud storage. Choose a photo for now.');
+      e.target.value = '';
+      return;
+    }
+    if (!file.type.startsWith('image/')) {
+      showToast('Please choose a valid image file.');
+      e.target.value = '';
+      return;
+    }
+    if (file.size > 1.5 * 1024 * 1024) {
+      showToast('Image must be 1.5 MB or smaller for reliable offline storage.');
+      e.target.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
         setNewPostMediaType('image');
         setNewPostMediaUrl(reader.result);
         showToast('Photo attached');
-      };
-      reader.readAsDataURL(file);
-    }
+      } else showToast('Could not read that image. Try another file.');
+    };
+    reader.onerror = () => showToast('Could not read that image. Try another file.');
+    reader.readAsDataURL(file);
   };
 
   const handleCreatePost = (e) => {
@@ -713,18 +746,26 @@ export default function App() {
   const handleProfileUpload = (e, target) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 2 * 1024 * 1024) {
-      showToast('File too large (max 2MB)');
+    if (!file.type.startsWith('image/')) {
+      showToast('Please choose a valid image file.');
+      e.target.value = '';
+      return;
+    }
+    if (file.size > 1.5 * 1024 * 1024) {
+      showToast('Image must be 1.5 MB or smaller.');
+      e.target.value = '';
       return;
     }
     const reader = new FileReader();
     reader.onload = () => {
-      if (target === 'avatar') {
-        setProfileDraft((p) => ({ ...p, avatar: reader.result }));
-      } else {
-        setProfileDraft((p) => ({ ...p, banner: reader.result, bannerType: 'image' }));
+      if (typeof reader.result !== 'string') {
+        showToast('Could not read that image. Try another file.');
+        return;
       }
+      if (target === 'avatar') setProfileDraft((p) => ({ ...p, avatar: reader.result }));
+      else setProfileDraft((p) => ({ ...p, banner: reader.result, bannerType: 'image' }));
     };
+    reader.onerror = () => showToast('Could not read that image. Try another file.');
     reader.readAsDataURL(file);
   };
 
@@ -846,7 +887,7 @@ export default function App() {
             </nav>
 
             <div className={`px-5 py-3 text-xs border-t ${t.border} ${t.muted}`}>
-              Telegram Web Clone • Zero Bots
+              OmniHub • Offline preview
             </div>
           </div>
         </div>
@@ -1367,7 +1408,7 @@ export default function App() {
                       <div className={`text-xs ${t.muted}`}>{c.direction} • {c.time}</div>
                     </div>
                   </div>
-                  <button onClick={() => showToast(`Calling ${c.name}...`)} className={`p-2.5 rounded-full ${t.hover} text-sky-500`}>
+                  <button onClick={() => showToast('Voice and video calls need a real-time calling service.')} className={`p-2.5 rounded-full ${t.hover} text-sky-500`}>
                     {c.type === 'video' ? <Video className="w-5 h-5" /> : <Phone className="w-5 h-5" />}
                   </button>
                 </div>
@@ -1419,7 +1460,7 @@ export default function App() {
                 </div>
                 <button
                   onClick={() => {
-                    localStorage.removeItem(STORAGE_KEY);
+                    window.localStorage.removeItem(STORAGE_KEY);
                     window.location.reload();
                   }}
                   className="px-4 py-1.5 rounded-full bg-rose-500/15 text-rose-500 text-xs font-medium hover:bg-rose-500/25"
@@ -1446,7 +1487,7 @@ export default function App() {
                 </div>
               </div>
               <div className="flex items-center gap-1">
-                <button onClick={() => showToast(`Calling ${activeChat.name}...`)} className={`p-2 rounded-full ${t.hover}`}>
+                <button onClick={() => showToast('Voice and video calls need a real-time calling service.')} className={`p-2 rounded-full ${t.hover}`}>
                   <Phone className="w-4 h-4" />
                 </button>
                 <button onClick={() => handleToggleMuteChat(activeChat.id)} className={`p-2 rounded-full ${t.hover}`}>
@@ -1670,7 +1711,7 @@ export default function App() {
               ) : (
                 <button
                   type="button"
-                  onClick={handleSendVoiceNote}
+                  onClick={() => showToast('Voice recording is not available in offline mode yet.')}
                   className={`p-2.5 rounded-full ${t.hover} text-sky-500`}
                   title="Send Voice Note"
                 >
