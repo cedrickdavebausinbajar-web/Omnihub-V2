@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "OmniHub",
+  "short_name": "OmniHub",
+  "description": "Conversations, community feed, and profile in one place.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0e1621",
+  "theme_color": "#0e1621",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
